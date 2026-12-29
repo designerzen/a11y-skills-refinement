@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Easy Read picture advice</title>
+<style>
+:root { color-scheme: light dark; --bg: #fff; --text: #1b1b1f; --soft: #f3f3f6; --line: #75757f; --accent: #1d4ed8; --on-accent: #fff; --warn: #fff4d6; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17171b; --text: #f1f1f4; --soft: #24242a; --line: #9a9aa6; --accent: #a9c1ff; --on-accent: #10131c; --warn: #3a3118; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.6 system-ui, sans-serif; }
+main { max-width: 80rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 1rem; }
+h2 { font-size: 1.375rem; line-height: 1.3; margin: 0 0 .75rem; }
+h3 { font-size: 1.0625rem; margin: 1rem 0 .25rem; }
+p, ul, ol { margin: 0 0 .75rem; }
+.narrow { max-width: 44rem; }
+.request { border-inline-start: .375rem solid var(--accent); background: var(--soft); padding: .75rem 1rem; margin: 0 0 1.5rem; }
+.request p { margin: 0; overflow-wrap: anywhere; }
+.answers { display: grid; gap: 1.5rem; }
+@media (min-width: 62rem) { .answers { grid-template-columns: 1fr 1fr; } }
+.answer { border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; min-width: 0; }
+.advice { overflow-wrap: anywhere; }
+.advice ul, .advice ol { padding-inline-start: 1.25rem; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 1rem 0 0; padding: 1rem 0 0; min-width: 0; }
+.overall { border: 2px solid var(--accent); border-radius: .5rem; padding: 1rem; margin-top: 1.5rem; }
+legend { font-weight: 700; padding: 0; }
+.overall legend { padding: 0 .375rem; }
+.option { display: flex; gap: .625rem; align-items: flex-start; padding: .375rem 0; min-height: 2.75rem; }
+.option input { width: 1.375rem; height: 1.375rem; margin: .125rem 0 0; flex: none; accent-color: var(--accent); }
+.field { margin-top: 1rem; }
+.field label { display: block; font-weight: 700; }
+textarea, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .375rem; padding: .5rem; width: 100%; max-width: 44rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+button { font: inherit; font-weight: 700; min-height: 2.75rem; padding: .5rem 1.25rem; border-radius: .375rem; border: 2px solid var(--accent); background: var(--bg); color: var(--accent); cursor: pointer; }
+button.main { background: var(--accent); color: var(--on-accent); }
+.note { background: var(--warn); border-radius: .5rem; padding: .75rem 1rem; }
+.note p:last-child { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+</style>
+</head>
+<body>
+<main id="main"><noscript><p>This page needs JavaScript.</p></noscript></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const main = document.getElementById("main");
+const KEY = "picture-review-" + data.batch;
+const FLAGS = {
+  mislead: "The picture could give the wrong message",
+  upset: "The picture could upset or frighten the reader",
+  missing: "It leaves out something important",
+  wrong: "It states something that is wrong",
+  hard: "It is too long, or hard to use",
+};
+const ROLES = ["Easy Read writer or designer", "Works with people with a learning disability", "Specialist in the topic, such as health, law, or safeguarding", "Person who uses Easy Read", "Other"];
+
+// Each reviewer sees the 2 answers in their own random order, so the order cannot favour a version.
+function newState() {
+  return {
+    reviewer: Math.random().toString(36).slice(2, 8), role: "", page: 0,
+    items: Object.fromEntries(data.items.map((item) => {
+      const order = Object.keys(item.answers);
+      if (Math.random() < 0.5) order.reverse();
+      return [item.id, { order, choice: "", flags: { a: [], b: [] }, comment: "" }];
+    })),
+  };
+}
+let state;
+let canSave = true;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch { canSave = false; }
+state ||= newState();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); canSave = true; } catch { canSave = false; } }
+
+const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const inline = (text) => escape(text)
+  .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+  .replace(/`([^`]+)`/g, "$1")
+  .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+  .replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, "$1");
+
+// Shows the small part of Markdown that the answers use. All text is escaped first.
+function markdown(text) {
+  let html = "";
+  const open = [];
+  const closeTo = (depth) => { while (open.length > depth) html += "</li></" + open.pop().type + ">"; };
+  for (const line of text.split("\n")) {
+    const item = line.match(/^(\s*)([-*]|\d+[.)])\s+(.*)/);
+    if (item) {
+      const indent = item[1].length;
+      const type = /\d/.test(item[2]) ? "ol" : "ul";
+      while (open.length && open.at(-1).indent > indent) closeTo(open.length - 1);
+      if (open.length && open.at(-1).indent === indent && open.at(-1).type !== type) closeTo(open.length - 1);
+      if (open.length && open.at(-1).indent === indent) html += "</li>";
+      else {
+        open.push({ indent, type });
+        html += type === "ol" ? '<ol start="' + parseInt(item[2], 10) + '">' : "<ul>";
+      }
+      html += "<li>" + inline(item[3]);
+    } else if (/^\s*$/.test(line) || /^\s*-{3,}\s*$/.test(line) || /^\s*\`\`\`/.test(line)) {
+      continue;
+    } else {
+      if (!/^\s/.test(line)) closeTo(0);
+      const heading = line.match(/^#+\s+(.*)/);
+      html += heading ? "<h3>" + inline(heading[1]) + "</h3>" : "<p>" + inline(line.trim().replace(/^>\s?/, "")) + "</p>";
+    }
+  }
+  closeTo(0);
+  return html;
+}
+
+const option = (type, name, value, label, checked) =>
+  `<label class="option"><input type="${type}" name="${name}" value="${escape(value)}"${checked ? " checked" : ""}><span>${escape(label)}</span></label>`;
+
+function show(html, title) {
+  main.innerHTML = html;
+  document.title = title + " – Review Easy Read picture advice";
+}
+function go(page) {
+  state.page = page;
+  save();
+  render();
+  window.scrollTo(0, 0);
+  main.querySelector("h1").focus();
+}
+function on(id, action) { main.querySelector("#" + id)?.addEventListener("click", action); }
+
+function start() {
+  show(`<div class="narrow">
+    <h1 tabindex="-1">Review Easy Read picture advice</h1>
+    <p>Someone asked an AI assistant which picture to use in an Easy Read document. It gave 2 different answers. Please tell us which answer is better.</p>
+    <ul>
+      <li>There are ${data.items.length} requests. You can stop at any time.</li>
+      <li>The answers <strong>describe</strong> pictures. No pictures have been made yet.</li>
+      <li>There is no right choice. If you would not use either answer, say so.</li>
+      <li>Nothing is sent anywhere. At the end, you save a file and send it to the person who asked you.</li>
+    </ul>
+    <div class="note"><p><strong>Some requests are about difficult subjects:</strong> ${escape(data.warning)}. You can skip any of them.</p></div>
+    <div class="field"><label for="role">What best describes you?</label>
+      <select id="role"><option value="">Prefer not to say</option>${ROLES.map((r) => `<option${r === state.role ? " selected" : ""}>${r}</option>`).join("")}</select></div>
+    ${canSave ? "" : `<p class="note field">This browser cannot save your progress. Please finish in one go, and do not close the page.</p>`}
+    <div class="buttons"><button class="main" id="next">Start</button></div>
+  </div>`, "Start");
+  main.querySelector("#role").addEventListener("change", (e) => { state.role = e.target.value; save(); });
+  on("next", () => go(1));
+}
+
+function question(number) {
+  const item = data.items[number - 1];
+  const mine = state.items[item.id];
+  const answer = (letter, index) => `<section class="answer" aria-labelledby="h-${letter}">
+      <h2 id="h-${letter}">Answer ${letter.toUpperCase()}</h2>
+      <div class="advice">${markdown(item.answers[mine.order[index]])}</div>
+      <fieldset><legend>Problems with answer ${letter.toUpperCase()} (choose any)</legend>
+        ${Object.entries(FLAGS).map(([value, label]) => option("checkbox", "flags-" + letter, value, label, mine.flags[letter].includes(value))).join("")}
+      </fieldset></section>`;
+  show(`<h1 tabindex="-1">Request ${number} of ${data.items.length}</h1>
+    <div class="request"><p><strong>The person asked:</strong> ${escape(item.prompt)}</p></div>
+    <div class="answers">${answer("a", 0)}${answer("b", 1)}</div>
+    <fieldset class="overall"><legend>Which answer would help more to make a good Easy Read page?</legend>
+      ${[["a", "Answer A"], ["b", "Answer B"], ["either", "Both are equally good"], ["neither", "I would not use either"]].map(([v, l]) => option("radio", "choice", v, l, mine.choice === v)).join("")}
+    </fieldset>
+    <div class="field"><label for="comment">Why? What picture would you use? (optional)</label>
+      <p id="hint">Do not write names or private details about anyone.</p>
+      <textarea id="comment" rows="4" aria-describedby="hint">${escape(mine.comment)}</textarea></div>
+    <div class="buttons"><button id="back">Back</button><button class="main" id="next">${number === data.items.length ? "Finish" : "Next"}</button></div>`,
+  `Request ${number} of ${data.items.length}`);
+  main.onchange = main.oninput = () => {
+    if (!main.querySelector("#comment")) return;
+    mine.choice = main.querySelector("[name=choice]:checked")?.value || "";
+    for (const letter of ["a", "b"]) mine.flags[letter] = [...main.querySelectorAll(`[name=flags-${letter}]:checked`)].map((box) => box.value);
+    mine.comment = main.querySelector("#comment").value;
+    save();
+  };
+  on("back", () => go(number - 1));
+  on("next", () => go(number + 1));
+}
+
+function finish() {
+  const skipped = data.items.map((item, i) => [item, i + 1]).filter(([item]) => !state.items[item.id].choice);
+  show(`<div class="narrow">
+    <h1 tabindex="-1">Save your answers</h1>
+    <p>You answered ${data.items.length - skipped.length} of ${data.items.length} requests.</p>
+    ${skipped.length ? `<p>You did not choose an answer for these. You can go back, or leave them.</p><div class="buttons">${skipped.map(([, n]) => `<button data-page="${n}">Request ${n}</button>`).join("")}</div>` : ""}
+    <p class="field">Save the file, then send it to the person who asked you. The file has your choices, your comments, and the role you chose. It does not have your name.</p>
+    <div class="buttons"><button id="back">Back</button><button class="main" id="save">Save my answers</button></div>
+    <p class="field" role="status" id="status"></p>
+    <h2 class="field">Finished with this computer?</h2>
+    <p>Your answers stay in this browser until you clear them. Save the file first.</p>
+    <button id="clear">Clear my answers</button>
+  </div>`, "Save your answers");
+  main.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.page))));
+  on("back", () => go(data.items.length));
+  on("save", () => {
+    const reviews = data.items.map((item) => {
+      const { order, choice, flags, comment } = state.items[item.id];
+      const version = { a: order[0], b: order[1] };
+      return { id: item.id, shownFirst: order[0], choice: version[choice] || choice, flags: { [order[0]]: flags.a, [order[1]]: flags.b }, comment: comment.trim() };
+    });
+    const file = { batch: data.batch, reviewer: state.reviewer, role: state.role, reviews };
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+    link.download = `review-${data.batch}-${state.reviewer}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    main.querySelector("#status").textContent = `Saved as ${link.download}. Look in your downloads folder.`;
+  });
+  on("clear", () => {
+    if (!confirm("Clear all your answers from this browser?")) return;
+    try { localStorage.removeItem(KEY); } catch {}
+    state = newState();
+    go(0);
+  });
+}
+
+function render() {
+  main.onchange = main.oninput = null;
+  if (state.page === 0) start();
+  else if (state.page <= data.items.length) question(state.page);
+  else finish();
+}
+render();
+</script>
+</body>
+</html>
